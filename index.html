@@ -15,7 +15,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 16px;
+      padding: 14px;
       overflow: hidden;
       user-select: none;
     }
@@ -61,6 +61,38 @@
       cursor: pointer;
     }
 
+    /* Capa de Pantalla Negra (reemplaza el botón de bloqueo) */
+    #blackout-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 40px;
+    }
+    #blackout-overlay span {
+      color: #222222;
+      font-size: 0.85rem;
+    }
+
+    #top-bar {
+      display: flex;
+      justify-content: flex-end;
+    }
+    #blackout-btn {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid #333;
+      background: #111;
+      color: #aaa;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
     #status-container {
       flex: 1;
       display: flex;
@@ -70,11 +102,11 @@
       text-align: center;
     }
     #orb {
-      width: 90px;
-      height: 90px;
+      width: 85px;
+      height: 85px;
       border-radius: 50%;
       background: #333;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       transition: all 0.3s ease;
     }
     .listening { background: #00e676 !important; box-shadow: 0 0 35px #00e67666; transform: scale(1.08); }
@@ -82,8 +114,8 @@
     .thinking  { background: #ffab00 !important; box-shadow: 0 0 35px #ffab0066; }
     .speaking  { background: #2979ff !important; box-shadow: 0 0 35px #2979ff66; transform: scale(1.05); }
 
-    #status-text { font-size: 1.25rem; font-weight: 800; letter-spacing: 1px; }
-    #subtitle { font-size: 0.95rem; color: #aaa; margin-top: 6px; max-width: 95%; min-height: 36px; }
+    #status-text { font-size: 1.2rem; font-weight: 800; letter-spacing: 1px; }
+    #subtitle { font-size: 0.9rem; color: #aaa; margin-top: 6px; max-width: 95%; min-height: 36px; }
 
     #modes-grid {
       display: grid;
@@ -92,12 +124,12 @@
       margin-bottom: 10px;
     }
     .mode-btn {
-      height: 68px;
+      height: 64px;
       border-radius: 16px;
       border: 2px solid #2c2c2e;
       background: #141416;
       color: #ccc;
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -115,13 +147,13 @@
 
     #es-btn {
       width: 100%;
-      height: 54px;
+      height: 50px;
       margin-bottom: 10px;
       border-radius: 16px;
       border: 2px solid #ff9100;
       background: #2b1a00;
       color: #ffb74d;
-      font-size: 1.1rem;
+      font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -129,12 +161,12 @@
 
     #main-btn {
       width: 100%;
-      height: 18vh;
+      height: 16vh;
       border-radius: 22px;
       border: 2px solid #333;
       background: #1c1c1e;
       color: #fff;
-      font-size: 1.6rem;
+      font-size: 1.5rem;
       font-weight: bold;
       cursor: pointer;
     }
@@ -150,9 +182,14 @@
     <button id="pin-submit" onclick="savePin()">ENTRAR</button>
   </div>
 
-  <audio id="bg-audio" loop playsinline>
-    <source src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA" type="audio/wav">
-  </audio>
+  <!-- Pantalla negra que mantiene el audio y micrófono activos -->
+  <div id="blackout-overlay" onclick="toggleBlackout(false)">
+    <span>Toca la pantalla para volver</span>
+  </div>
+
+  <div id="top-bar">
+    <button id="blackout-btn" onclick="toggleBlackout(true)">PANTALLA NEGRA</button>
+  </div>
 
   <div id="status-container">
     <div id="orb"></div>
@@ -189,6 +226,7 @@
     const pinScreen = document.getElementById('pin-screen');
     const pinInput = document.getElementById('pin-input');
     const pinError = document.getElementById('pin-error');
+    const blackoutOverlay = document.getElementById('blackout-overlay');
 
     if (savedPin) {
       pinScreen.style.display = 'none';
@@ -217,12 +255,16 @@
       mainBtn.style.borderColor = "#333";
     }
 
+    function toggleBlackout(show) {
+      blackoutOverlay.style.display = show ? 'flex' : 'none';
+    }
+
     let isRunning = false;
     let chatHistory = [];
     let wakeLock = null;
     let nextListenLang = 'en-US';
-    let micStream = null;
     let currentMode = 'chat';
+    window.currentUtterance = null; // Evita que Android corte la voz a mitad de frase
 
     const modesList = ['chat', 'verbs', 'phrases', 'tips'];
     const modeNames = {
@@ -242,7 +284,6 @@
     const statusText = document.getElementById('status-text');
     const subtitle = document.getElementById('subtitle');
     const mainBtn = document.getElementById('main-btn');
-    const bgAudio = document.getElementById('bg-audio');
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = SpeechRecognition ? new SpeechRecognition() : null;
@@ -255,37 +296,47 @@
       subtitle.innerText = "Abre esta app en Google Chrome para usar la voz.";
     }
 
+    // Precargar voces de Android
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
+
     function setState(state, text, sub = '') {
       orb.className = state;
       statusText.innerText = text;
       if (sub) subtitle.innerText = sub;
     }
 
-    async function requestMicPermission() {
+    // Desbloquea la voz en el mismo instante del toque del usuario
+    function unlockSpeechSync() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    // Pide permiso y libera el stream al instante para no chocar con SpeechRecognition
+    async function requestMicPermissionOnce() {
       try {
-        if (!micStream) {
-          micStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true }
-          });
-        }
+        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tempStream.getTracks().forEach(track => track.stop());
         return true;
       } catch (err) {
-        subtitle.innerText = "Error de micrófono: " + err.name;
+        subtitle.innerText = "Permiso de micrófono denegado: " + err.name;
         return false;
       }
     }
 
     function stopAllHardware() {
       isRunning = false;
+      toggleBlackout(false);
       if (recognition) {
         try { recognition.abort(); } catch (e) {}
       }
-      window.speechSynthesis.cancel();
-      bgAudio.pause();
-
-      if (micStream) {
-        micStream.getTracks().forEach(track => track.stop());
-        micStream = null;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
       if (wakeLock) {
         try { wakeLock.release(); } catch (e) {}
@@ -298,6 +349,13 @@
 
     window.addEventListener('pagehide', stopAllHardware);
     window.addEventListener('beforeunload', stopAllHardware);
+
+    // Re-activar Wake Lock si vuelves a la app
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isRunning) {
+        requestWakeLock();
+      }
+    });
 
     function updateMediaSession() {
       if ('mediaSession' in navigator) {
@@ -340,13 +398,13 @@
 
     async function askInSpanish() {
       if (!recognition) return;
+      unlockSpeechSync();
       if (!isRunning) {
-        const granted = await requestMicPermission();
+        const granted = await requestMicPermissionOnce();
         if (!granted) return;
         isRunning = true;
         mainBtn.innerText = "PAUSE";
         mainBtn.style.borderColor = "#ff5252";
-        bgAudio.play().catch(() => {});
         requestWakeLock();
       }
       try { recognition.abort(); } catch (e) {}
@@ -365,17 +423,20 @@
     async function toggleSession() {
       if (!recognition) return;
       if (!isRunning) {
-        setState('thinking', 'REQUESTING MIC...', 'Acepta el permiso del micrófono');
-        const granted = await requestMicPermission();
+        // 1. Desbloquear audio inmediatamente en el toque
+        unlockSpeechSync();
+        setState('thinking', 'INICIANDO...', 'Verificando micrófono');
+
+        // 2. Pedir permiso y liberar hardware para SpeechRecognition
+        const granted = await requestMicPermissionOnce();
         if (!granted) {
-          setState('', 'MIC BLOCKED', 'Permite el micrófono en Chrome');
+          setState('', 'MIC BLOCKED', 'Habilita el micrófono en Chrome');
           return;
         }
 
         isRunning = true;
         mainBtn.innerText = "PAUSE";
         mainBtn.style.borderColor = "#ff5252";
-        bgAudio.play().catch(() => {});
         requestWakeLock();
         updateMediaSession();
         speak(modeOpeners[currentMode], () => startListening('en-US'));
@@ -438,16 +499,16 @@
       recognition.onerror = (event) => {
         if (!isRunning) return;
         if (event.error === 'no-speech' || event.error === 'aborted') {
-          setTimeout(() => startListening(nextListenLang), 250);
+          setTimeout(() => startListening(nextListenLang), 300);
         } else {
           subtitle.innerText = "Mic error: " + event.error;
-          setTimeout(() => startListening(nextListenLang), 1000);
+          setTimeout(() => startListening(nextListenLang), 1200);
         }
       };
 
       recognition.onend = () => {
         if (isRunning && (orb.className === 'listening' || orb.className === 'listening-es')) {
-          setTimeout(() => startListening(nextListenLang), 250);
+          setTimeout(() => startListening(nextListenLang), 300);
         }
       };
     }
@@ -469,13 +530,28 @@
       cleanText = cleanText.replace(/[*#_`]/g, '').trim();
       setState('speaking', voiceLang === 'es-ES' ? 'TUTOR (ESPAÑOL)' : 'TUTOR (ENGLISH)', cleanText);
 
+      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = voiceLang;
+      utterance.volume = 1.0;
       utterance.rate = 0.95;
 
-      utterance.onend = () => {
+      // Buscar una voz instalada que coincida con el idioma
+      const voices = window.speechSynthesis.getVoices();
+      const matchedVoice = voices.find(v => v.lang.startsWith(voiceLang.slice(0, 2)));
+      if (matchedVoice) utterance.voice = matchedVoice;
+
+      window.currentUtterance = utterance;
+
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
         if (callback && isRunning) callback();
       };
+
+      utterance.onend = done;
+      utterance.onerror = done;
 
       window.speechSynthesis.speak(utterance);
     }

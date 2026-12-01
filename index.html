@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>English Drive AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body {
+      background-color: #000000;
+      color: #ffffff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Pantalla de bloqueo con PIN */
+    #pin-screen {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+    #pin-screen h2 { font-size: 1.5rem; margin-bottom: 10px; }
+    #pin-error { color: #ff5252; font-size: 0.9rem; min-height: 22px; margin-bottom: 12px; }
+    #pin-input {
+      width: 100%;
+      max-width: 260px;
+      height: 56px;
+      border-radius: 14px;
+      border: 2px solid #333;
+      background: #141416;
+      color: #fff;
+      font-size: 1.5rem;
+      text-align: center;
+      letter-spacing: 6px;
+      margin-bottom: 16px;
+    }
+    #pin-submit {
+      width: 100%;
+      max-width: 260px;
+      height: 56px;
+      border-radius: 14px;
+      border: none;
+      background: #2979ff;
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #status-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+    #orb {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: #333;
+      margin-bottom: 12px;
+      transition: all 0.3s ease;
+    }
+    .listening { background: #00e676 !important; box-shadow: 0 0 35px #00e67666; transform: scale(1.08); }
+    .listening-es { background: #ff9100 !important; box-shadow: 0 0 35px #ff910066; transform: scale(1.08); }
+    .thinking  { background: #ffab00 !important; box-shadow: 0 0 35px #ffab0066; }
+    .speaking  { background: #2979ff !important; box-shadow: 0 0 35px #2979ff66; transform: scale(1.05); }
+
+    #status-text { font-size: 1.25rem; font-weight: 800; letter-spacing: 1px; }
+    #subtitle { font-size: 0.95rem; color: #aaa; margin-top: 6px; max-width: 95%; min-height: 36px; }
+
+    #modes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      height: 68px;
+      border-radius: 16px;
+      border: 2px solid #2c2c2e;
+      background: #141416;
+      color: #ccc;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .mode-btn span { font-size: 0.72rem; font-weight: 400; color: #777; margin-top: 2px; }
+    .mode-btn.active {
+      background: #1a2942;
+      border-color: #2979ff;
+      color: #ffffff;
+    }
+    .mode-btn.active span { color: #82b1ff; }
+
+    #es-btn {
+      width: 100%;
+      height: 54px;
+      margin-bottom: 10px;
+      border-radius: 16px;
+      border: 2px solid #ff9100;
+      background: #2b1a00;
+      color: #ffb74d;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #es-btn:active { background: #4a2d00; }
+
+    #main-btn {
+      width: 100%;
+      height: 18vh;
+      border-radius: 22px;
+      border: 2px solid #333;
+      background: #1c1c1e;
+      color: #fff;
+      font-size: 1.6rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #main-btn:active { background: #2c2c2e; }
+  </style>
+</head>
+<body>
+
+  <div id="pin-screen">
+    <h2>English Drive AI</h2>
+    <div id="pin-error"></div>
+    <input type="password" id="pin-input" inputmode="numeric" placeholder="PIN">
+    <button id="pin-submit" onclick="savePin()">ENTRAR</button>
+  </div>
+
+  <audio id="bg-audio" loop playsinline>
+    <source src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA" type="audio/wav">
+  </audio>
+
+  <div id="status-container">
+    <div id="orb"></div>
+    <div id="status-text">TAP TO START</div>
+    <div id="subtitle">Select a mode or press Start</div>
+  </div>
+
+  <div id="modes-grid">
+    <button class="mode-btn active" id="btn-chat" onclick="selectMode('chat')">
+      CHAT LIBRE
+      <span>Daily conversation</span>
+    </button>
+    <button class="mode-btn" id="btn-verbs" onclick="selectMode('verbs')">
+      VERBOS
+      <span>Tenses & Phrasals</span>
+    </button>
+    <button class="mode-btn" id="btn-phrases" onclick="selectMode('phrases')">
+      FRASES TIPO
+      <span>Useful expressions</span>
+    </button>
+    <button class="mode-btn" id="btn-tips" onclick="selectMode('tips')">
+      TIPS RÁPIDOS
+      <span>Pronunciation & grammar</span>
+    </button>
+  </div>
+
+  <button id="es-btn" onclick="askInSpanish()">PREGUNTAR EN ESPAÑOL (1 TURNO)</button>
+  <button id="main-btn" onclick="toggleSession()">START DRIVING</button>
+
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz6x31-vuM05ozw1ilrnY6ZtwUGEfI0upYxCDoYqG9M3O63bqbN2IF3faeHTDGSVgX1fg/exec";
+
+    let savedPin = localStorage.getItem('english_drive_pin') || '';
+    const pinScreen = document.getElementById('pin-screen');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+
+    if (savedPin) {
+      pinScreen.style.display = 'none';
+    }
+
+    function savePin() {
+      const val = pinInput.value.trim();
+      if (!val) {
+        pinError.innerText = "Ingresa tu PIN";
+        return;
+      }
+      savedPin = val;
+      localStorage.setItem('english_drive_pin', savedPin);
+      pinError.innerText = "";
+      pinScreen.style.display = 'none';
+    }
+
+    function resetPin(msg) {
+      stopAllHardware();
+      localStorage.removeItem('english_drive_pin');
+      savedPin = '';
+      pinInput.value = '';
+      pinError.innerText = msg || "PIN incorrecto. Intenta de nuevo.";
+      pinScreen.style.display = 'flex';
+      mainBtn.innerText = "START DRIVING";
+      mainBtn.style.borderColor = "#333";
+    }
+
+    let isRunning = false;
+    let chatHistory = [];
+    let wakeLock = null;
+    let nextListenLang = 'en-US';
+    let micStream = null;
+    let currentMode = 'chat';
+
+    const modesList = ['chat', 'verbs', 'phrases', 'tips'];
+    const modeNames = {
+      'chat': 'Chat Libre (Daily Talk)',
+      'verbs': 'Repaso de Verbos',
+      'phrases': 'Frases Tipo',
+      'tips': 'Tips Rápidos'
+    };
+    const modeOpeners = {
+      'chat': "[EN] Let's chat! How is your drive going so far?",
+      'verbs': "[EN] Verb practice mode! Give me a short sentence in the past tense using the verb: to go.",
+      'phrases': "[EN] Useful phrases mode! Repeat after me: I'm running a little late.",
+      'tips': "[EN] Quick tip mode! Remember that in English, the letter H sounds like a soft sigh, as in Happy. Try saying: Harry has a heavy hat."
+    };
+
+    const orb = document.getElementById('orb');
+    const statusText = document.getElementById('status-text');
+    const subtitle = document.getElementById('subtitle');
+    const mainBtn = document.getElementById('main-btn');
+    const bgAudio = document.getElementById('bg-audio');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+
+    if (recognition) {
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.continuous = false;
+    } else {
+      subtitle.innerText = "Abre esta app en Google Chrome para usar la voz.";
+    }
+
+    function setState(state, text, sub = '') {
+      orb.className = state;
+      statusText.innerText = text;
+      if (sub) subtitle.innerText = sub;
+    }
+
+    async function requestMicPermission() {
+      try {
+        if (!micStream) {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true }
+          });
+        }
+        return true;
+      } catch (err) {
+        subtitle.innerText = "Error de micrófono: " + err.name;
+        return false;
+      }
+    }
+
+    function stopAllHardware() {
+      isRunning = false;
+      if (recognition) {
+        try { recognition.abort(); } catch (e) {}
+      }
+      window.speechSynthesis.cancel();
+      bgAudio.pause();
+
+      if (micStream) {
+        micStream.getTracks().forEach(track => track.stop());
+        micStream = null;
+      }
+      if (wakeLock) {
+        try { wakeLock.release(); } catch (e) {}
+        wakeLock = null;
+      }
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'paused';
+      }
+    }
+
+    window.addEventListener('pagehide', stopAllHardware);
+    window.addEventListener('beforeunload', stopAllHardware);
+
+    function updateMediaSession() {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: modeNames[currentMode],
+          artist: 'English Drive AI',
+          album: 'Hands-Free Tutor'
+        });
+        navigator.mediaSession.playbackState = isRunning ? 'playing' : 'paused';
+
+        navigator.mediaSession.setActionHandler('nexttrack', () => {
+          const nextIdx = (modesList.indexOf(currentMode) + 1) % modesList.length;
+          selectMode(modesList[nextIdx]);
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', () => {
+          const prevIdx = (modesList.indexOf(currentMode) - 1 + modesList.length) % modesList.length;
+          selectMode(modesList[prevIdx]);
+        });
+        navigator.mediaSession.setActionHandler('play', () => { if (!isRunning) toggleSession(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (isRunning) toggleSession(); });
+      }
+    }
+
+    function selectMode(mode) {
+      currentMode = mode;
+      chatHistory = [];
+      modesList.forEach(m => {
+        document.getElementById(`btn-${m}`).classList.toggle('active', m === mode);
+      });
+      updateMediaSession();
+
+      if (isRunning) {
+        if (recognition) { try { recognition.abort(); } catch (e) {} }
+        window.speechSynthesis.cancel();
+        speak(modeOpeners[mode], () => startListening('en-US'));
+      } else {
+        subtitle.innerText = `Selected: ${modeNames[mode]}`;
+      }
+    }
+
+    async function askInSpanish() {
+      if (!recognition) return;
+      if (!isRunning) {
+        const granted = await requestMicPermission();
+        if (!granted) return;
+        isRunning = true;
+        mainBtn.innerText = "PAUSE";
+        mainBtn.style.borderColor = "#ff5252";
+        bgAudio.play().catch(() => {});
+        requestWakeLock();
+      }
+      try { recognition.abort(); } catch (e) {}
+      window.speechSynthesis.cancel();
+      speak("[ES] Dime, ¿qué quieres traducir o preguntar?", () => startListening('es-ES'));
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {}
+    }
+
+    async function toggleSession() {
+      if (!recognition) return;
+      if (!isRunning) {
+        setState('thinking', 'REQUESTING MIC...', 'Acepta el permiso del micrófono');
+        const granted = await requestMicPermission();
+        if (!granted) {
+          setState('', 'MIC BLOCKED', 'Permite el micrófono en Chrome');
+          return;
+        }
+
+        isRunning = true;
+        mainBtn.innerText = "PAUSE";
+        mainBtn.style.borderColor = "#ff5252";
+        bgAudio.play().catch(() => {});
+        requestWakeLock();
+        updateMediaSession();
+        speak(modeOpeners[currentMode], () => startListening('en-US'));
+      } else {
+        stopAllHardware();
+        mainBtn.innerText = "RESUME";
+        mainBtn.style.borderColor = "#333";
+        setState('', 'PAUSED', 'Micrófono liberado. Toca para continuar.');
+      }
+    }
+
+    function startListening(lang = 'en-US') {
+      if (!isRunning || !recognition) return;
+      nextListenLang = lang;
+      recognition.lang = lang;
+      try {
+        recognition.start();
+        if (lang === 'es-ES') {
+          setState('listening-es', 'ESCUCHANDO ESPAÑOL...', 'Pregunta o pide traducción');
+        } else {
+          setState('listening', 'LISTENING (EN)...', `Mode: ${modeNames[currentMode]}`);
+        }
+      } catch (e) {}
+    }
+
+    if (recognition) {
+      recognition.onresult = async (event) => {
+        const transcript = event.results[0][0].transcript;
+        setState('thinking', 'THINKING...', `"${transcript}"`);
+
+        try {
+          const response = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              pin: savedPin,
+              userMessage: transcript,
+              chatHistory: chatHistory,
+              currentMode: currentMode
+            })
+          });
+          const data = await response.json();
+
+          if (data.status === 'unauthorized') {
+            resetPin("PIN incorrecto. Ingresa el mismo de tu Apps Script.");
+            return;
+          }
+
+          const reply = data.reply || "[EN] Could you repeat that?";
+          chatHistory.push({ role: 'user', text: transcript });
+          chatHistory.push({ role: 'model', text: reply });
+          if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+
+          speak(reply, () => startListening('en-US'));
+        } catch (err) {
+          speak("[EN] Connection error. Let's try again.", () => startListening('en-US'));
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (!isRunning) return;
+        if (event.error === 'no-speech' || event.error === 'aborted') {
+          setTimeout(() => startListening(nextListenLang), 250);
+        } else {
+          subtitle.innerText = "Mic error: " + event.error;
+          setTimeout(() => startListening(nextListenLang), 1000);
+        }
+      };
+
+      recognition.onend = () => {
+        if (isRunning && (orb.className === 'listening' || orb.className === 'listening-es')) {
+          setTimeout(() => startListening(nextListenLang), 250);
+        }
+      };
+    }
+
+    function speak(rawText, callback) {
+      if (!isRunning) return;
+
+      let voiceLang = 'en-US';
+      let cleanText = rawText;
+
+      if (rawText.includes('[ES]')) {
+        voiceLang = 'es-ES';
+        cleanText = rawText.replace('[ES]', '');
+      } else if (rawText.includes('[EN]')) {
+        voiceLang = 'en-US';
+        cleanText = rawText.replace('[EN]', '');
+      }
+
+      cleanText = cleanText.replace(/[*#_`]/g, '').trim();
+      setState('speaking', voiceLang === 'es-ES' ? 'TUTOR (ESPAÑOL)' : 'TUTOR (ENGLISH)', cleanText);
+
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = voiceLang;
+      utterance.rate = 0.95;
+
+      utterance.onend = () => {
+        if (callback && isRunning) callback();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+</html>

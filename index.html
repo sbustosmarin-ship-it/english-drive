@@ -113,7 +113,7 @@
     .speaking  { background: #2979ff !important; box-shadow: 0 0 35px #2979ff66; transform: scale(1.05); }
 
     #status-text { font-size: 1.2rem; font-weight: 800; letter-spacing: 1px; }
-    #subtitle { font-size: 0.9rem; color: #aaa; margin-top: 6px; max-width: 95%; min-height: 36px; }
+    #subtitle { font-size: 0.9rem; color: #aaa; margin-top: 6px; max-width: 95%; min-height: 36px; word-break: break-word; }
 
     #modes-grid {
       display: grid;
@@ -462,6 +462,7 @@
           const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
             redirect: 'follow',
+            credentials: 'omit',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               pin: savedPin,
@@ -485,8 +486,10 @@
 
           speak(reply, () => startListening('en-US'));
         } catch (err) {
-          subtitle.innerText = "Detalle error: " + err.message;
-          speak("[EN] Connection error. Check the screen.", () => startListening('en-US'));
+          stopAllHardware();
+          setState('', 'ERROR DE CONEXIÓN', err.message);
+          mainBtn.innerText = "REINTENTAR";
+          mainBtn.style.borderColor = "#ff5252";
         }
       };
 

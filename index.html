@@ -20,7 +20,6 @@
       user-select: none;
     }
 
-    /* Pantalla de bloqueo con PIN */
     #pin-screen {
       position: fixed;
       inset: 0;
@@ -61,7 +60,6 @@
       cursor: pointer;
     }
 
-    /* Capa de Pantalla Negra (reemplaza el botón de bloqueo) */
     #blackout-overlay {
       position: fixed;
       inset: 0;
@@ -182,7 +180,6 @@
     <button id="pin-submit" onclick="savePin()">ENTRAR</button>
   </div>
 
-  <!-- Pantalla negra que mantiene el audio y micrófono activos -->
   <div id="blackout-overlay" onclick="toggleBlackout(false)">
     <span>Toca la pantalla para volver</span>
   </div>
@@ -264,7 +261,7 @@
     let wakeLock = null;
     let nextListenLang = 'en-US';
     let currentMode = 'chat';
-    window.currentUtterance = null; // Evita que Android corte la voz a mitad de frase
+    window.currentUtterance = null;
 
     const modesList = ['chat', 'verbs', 'phrases', 'tips'];
     const modeNames = {
@@ -296,7 +293,6 @@
       subtitle.innerText = "Abre esta app en Google Chrome para usar la voz.";
     }
 
-    // Precargar voces de Android
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
     }
@@ -307,7 +303,6 @@
       if (sub) subtitle.innerText = sub;
     }
 
-    // Desbloquea la voz en el mismo instante del toque del usuario
     function unlockSpeechSync() {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -317,7 +312,6 @@
       }
     }
 
-    // Pide permiso y libera el stream al instante para no chocar con SpeechRecognition
     async function requestMicPermissionOnce() {
       try {
         const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -350,7 +344,6 @@
     window.addEventListener('pagehide', stopAllHardware);
     window.addEventListener('beforeunload', stopAllHardware);
 
-    // Re-activar Wake Lock si vuelves a la app
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && isRunning) {
         requestWakeLock();
@@ -423,11 +416,9 @@
     async function toggleSession() {
       if (!recognition) return;
       if (!isRunning) {
-        // 1. Desbloquear audio inmediatamente en el toque
         unlockSpeechSync();
         setState('thinking', 'INICIANDO...', 'Verificando micrófono');
 
-        // 2. Pedir permiso y liberar hardware para SpeechRecognition
         const granted = await requestMicPermissionOnce();
         if (!granted) {
           setState('', 'MIC BLOCKED', 'Habilita el micrófono en Chrome');
@@ -470,6 +461,7 @@
         try {
           const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
+            redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               pin: savedPin,
@@ -478,7 +470,8 @@
               currentMode: currentMode
             })
           });
-          const data = await response.json();
+          const rawText = await response.text();
+          const data = JSON.parse(rawText);
 
           if (data.status === 'unauthorized') {
             resetPin("PIN incorrecto. Ingresa el mismo de tu Apps Script.");
@@ -492,7 +485,8 @@
 
           speak(reply, () => startListening('en-US'));
         } catch (err) {
-          speak("[EN] Connection error. Let's try again.", () => startListening('en-US'));
+          subtitle.innerText = "Detalle error: " + err.message;
+          speak("[EN] Connection error. Check the screen.", () => startListening('en-US'));
         }
       };
 
@@ -536,7 +530,6 @@
       utterance.volume = 1.0;
       utterance.rate = 0.95;
 
-      // Buscar una voz instalada que coincida con el idioma
       const voices = window.speechSynthesis.getVoices();
       const matchedVoice = voices.find(v => v.lang.startsWith(voiceLang.slice(0, 2)));
       if (matchedVoice) utterance.voice = matchedVoice;

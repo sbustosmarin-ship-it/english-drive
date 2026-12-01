@@ -459,17 +459,17 @@
         setState('thinking', 'THINKING...', `"${transcript}"`);
 
         try {
-          const response = await fetch(APPS_SCRIPT_URL, {
-            method: 'POST',
-            redirect: 'follow',
-            credentials: 'omit',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              pin: savedPin,
-              userMessage: transcript,
-              chatHistory: chatHistory,
-              currentMode: currentMode
-            })
+          const query = new URLSearchParams({
+            action: 'chat',
+            pin: savedPin,
+            msg: transcript,
+            mode: currentMode,
+            hist: JSON.stringify(chatHistory.slice(-6))
+          });
+
+          const response = await fetch(`${APPS_SCRIPT_URL}?${query.toString()}`, {
+            method: 'GET',
+            redirect: 'follow'
           });
           const rawText = await response.text();
           const data = JSON.parse(rawText);
@@ -482,7 +482,7 @@
           const reply = data.reply || "[EN] Could you repeat that?";
           chatHistory.push({ role: 'user', text: transcript });
           chatHistory.push({ role: 'model', text: reply });
-          if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+          if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
 
           speak(reply, () => startListening('en-US'));
         } catch (err) {
@@ -495,62 +495,4 @@
 
       recognition.onerror = (event) => {
         if (!isRunning) return;
-        if (event.error === 'no-speech' || event.error === 'aborted') {
-          setTimeout(() => startListening(nextListenLang), 300);
-        } else {
-          subtitle.innerText = "Mic error: " + event.error;
-          setTimeout(() => startListening(nextListenLang), 1200);
-        }
-      };
-
-      recognition.onend = () => {
-        if (isRunning && (orb.className === 'listening' || orb.className === 'listening-es')) {
-          setTimeout(() => startListening(nextListenLang), 300);
-        }
-      };
-    }
-
-    function speak(rawText, callback) {
-      if (!isRunning) return;
-
-      let voiceLang = 'en-US';
-      let cleanText = rawText;
-
-      if (rawText.includes('[ES]')) {
-        voiceLang = 'es-ES';
-        cleanText = rawText.replace('[ES]', '');
-      } else if (rawText.includes('[EN]')) {
-        voiceLang = 'en-US';
-        cleanText = rawText.replace('[EN]', '');
-      }
-
-      cleanText = cleanText.replace(/[*#_`]/g, '').trim();
-      setState('speaking', voiceLang === 'es-ES' ? 'TUTOR (ESPAÑOL)' : 'TUTOR (ENGLISH)', cleanText);
-
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.lang = voiceLang;
-      utterance.volume = 1.0;
-      utterance.rate = 0.95;
-
-      const voices = window.speechSynthesis.getVoices();
-      const matchedVoice = voices.find(v => v.lang.startsWith(voiceLang.slice(0, 2)));
-      if (matchedVoice) utterance.voice = matchedVoice;
-
-      window.currentUtterance = utterance;
-
-      let finished = false;
-      const done = () => {
-        if (finished) return;
-        finished = true;
-        if (callback && isRunning) callback();
-      };
-
-      utterance.onend = done;
-      utterance.onerror = done;
-
-      window.speechSynthesis.speak(utterance);
-    }
-  </script>
-</body>
-</html>
+        if (event.error === 'no-speech' || event.
